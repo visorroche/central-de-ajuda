@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ajuda
+  labels:
+    app.kubernetes.io/part-of: oliviia
+    app.kubernetes.io/name: central-de-ajuda

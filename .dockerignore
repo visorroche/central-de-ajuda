@@ -1,0 +1,18 @@
+# Não enviar o histórico git nem artefatos de build para o contexto da imagem.
+.git
+.github
+log/*
+tmp/*
+*.swp
+.DS_Store
+node_modules
+vendor/bundle
+public/uploads
+public/backups
+plugins/*/node_modules
+spec
+test
+# docs da Oliviia não precisam ir para a imagem, mas o entrypoint/Dockerfile sim.
+# Mantemos oliviia/docker no contexto; k8s pode ser ignorado:
+oliviia/deploy
+oliviia/README.md

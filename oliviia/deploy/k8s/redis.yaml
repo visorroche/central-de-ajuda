@@ -1,0 +1,80 @@
+# Redis 7 dedicado do Discourse. NÃO reutilizar redis.prod.
+# Senha no Secret ajuda-secrets (chave REDIS_PASSWORD), criado no cluster.
+# Não versionar o valor — o repositório é público.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ajuda-redis-data
+  namespace: ajuda
+  labels:
+    app: ajuda-redis
+    app.kubernetes.io/part-of: oliviia
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ajuda-redis
+  namespace: ajuda
+  labels:
+    app: ajuda-redis
+    app.kubernetes.io/part-of: oliviia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ajuda-redis
+  template:
+    metadata:
+      labels:
+        app: ajuda-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--requirepass", "$(REDIS_PASSWORD)", "--appendonly", "yes"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: REDIS_PASSWORD
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ajuda-redis-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ajuda-redis
+  namespace: ajuda
+  labels:
+    app: ajuda-redis
+    app.kubernetes.io/part-of: oliviia
+spec:
+  type: ClusterIP
+  selector:
+    app: ajuda-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

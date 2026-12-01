@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# Imagem da central de ajuda: toolchain oficial discourse/base + código deste fork.
+# Mesmo espírito do discourse_docker (web-only: Postgres e Redis são externos).
+# Publicar em ghcr.io/visorroche/central-de-ajuda
+#
+#   docker build -f oliviia/docker/Dockerfile -t ghcr.io/visorroche/central-de-ajuda:release-2026.11 .
+
+ARG DISCOURSE_BASE=discourse/base:2.0.20261201-0023-web-only-stable
+FROM ${DISCOURSE_BASE}
+
+ENV RAILS_ENV=production \
+    UNICORN_WORKERS=1 \
+    UNICORN_SIDEKIQS=1 \
+    UNICORN_PORT=3000 \
+    DISCOURSE_DEFAULT_LOCALE=pt_BR \
+    LANG=en_US.UTF-8 \
+    LC_ALL=en_US.UTF-8 \
+    LANGUAGE=en_US.UTF-8
+
+USER root
+# A variante web-only já traz um clone oficial; trocamos pelo fork.
+RUN rm -rf /var/www/discourse \
+    && mkdir -p /var/www/discourse /shared \
+    && chown -R discourse:discourse /var/www/discourse /shared
+
+WORKDIR /var/www/discourse
+COPY --chown=discourse:discourse . /var/www/discourse
+COPY oliviia/docker/entrypoint.sh /usr/local/bin/oliviia-discourse-entrypoint
+RUN chmod 0755 /usr/local/bin/oliviia-discourse-entrypoint
+
+USER discourse
+RUN bundle config --local deployment true \
+    && bundle config --local path ./vendor/bundle \
+    && bundle config --local without test development \
+    && bundle install --jobs "$(nproc --ignore=1)" \
+    && pnpm install --frozen-lockfile
+
+# Assets dependem de DISCOURSE_HOSTNAME e afins; o entrypoint pré-compila no boot
+# se ainda não existirem (ou se DISCOURSE_PRECOMPILE=1).
+
+EXPOSE 80
+USER root
+ENTRYPOINT ["/usr/local/bin/oliviia-discourse-entrypoint"]

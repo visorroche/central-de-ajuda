@@ -1,0 +1,57 @@
+# Workflow da Oliviia (arquivo novo). Não altera os workflows oficiais do Discourse.
+# Publica ghcr.io/visorroche/central-de-ajuda a partir de oliviia/docker/Dockerfile.
+name: Oliviia — imagem Discourse
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore:
+      - "oliviia/README.md"
+      - "oliviia/deploy/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadados da imagem
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/visorroche/central-de-ajuda
+          tags: |
+            type=raw,value=release-2026.11,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=sha-
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build e push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: oliviia/docker/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # A imagem oficial é amd64 no cluster atual (VPS x86_64).
+          platforms: linux/amd64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

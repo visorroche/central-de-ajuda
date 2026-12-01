@@ -1,0 +1,33 @@
+# Prioridade 100 é obrigatória: o IngressRoute do oliviia-front captura
+# qualquer subdomínio de oliviia.com.br com priority 1.
+#
+# O secret oliviia-wildcard-tls vive hoje no namespace prod. Para um Ingress
+# em ajuda, copiar/refletir o Secret, ou hospedar este Ingress em prod
+# apontando para o Service (ExternalName / mesh). O Infra escolhe o padrão.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ajuda-discourse
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "100"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - ajuda.oliviia.com.br
+      secretName: oliviia-wildcard-tls
+  rules:
+    - host: ajuda.oliviia.com.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ajuda-discourse
+                port:
+                  number: 80

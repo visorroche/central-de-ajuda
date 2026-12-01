@@ -1,0 +1,160 @@
+# Exemplo — revisar antes de aplicar.
+# Imagem: ghcr.io/visorroche/central-de-ajuda (tag da main ou release-2026.11).
+# Secret ajuda-secrets (não versionar valores).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ajuda-discourse-shared
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ajuda-discourse
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ajuda-discourse
+  template:
+    metadata:
+      labels:
+        app: ajuda-discourse
+    spec:
+      containers:
+        - name: discourse
+          image: ghcr.io/visorroche/central-de-ajuda:release-2026.11
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: DISCOURSE_HOSTNAME
+              value: ajuda.oliviia.com.br
+            - name: DISCOURSE_DEFAULT_LOCALE
+              value: pt_BR
+            - name: UNICORN_WORKERS
+              value: "1"
+            - name: UNICORN_SIDEKIQS
+              value: "1"
+            - name: DISCOURSE_MIGRATE
+              value: "1"
+            - name: DISCOURSE_REDIS_HOST
+              value: ajuda-redis.ajuda.svc
+            - name: DISCOURSE_REDIS_PORT
+              value: "6379"
+            - name: DISCOURSE_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: REDIS_PASSWORD
+            - name: DISCOURSE_DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_DB_HOST
+            - name: DISCOURSE_DB_PORT
+              value: "5432"
+            - name: DISCOURSE_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_DB_NAME
+            - name: DISCOURSE_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_DB_USERNAME
+            - name: DISCOURSE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_DB_PASSWORD
+            - name: DISCOURSE_DEVELOPER_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_DEVELOPER_EMAILS
+            - name: DISCOURSE_SMTP_ADDRESS
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_SMTP_ADDRESS
+            - name: DISCOURSE_SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_SMTP_PORT
+            - name: DISCOURSE_SMTP_USER_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_SMTP_USER_NAME
+            - name: DISCOURSE_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_SMTP_PASSWORD
+            - name: DISCOURSE_NOTIFICATION_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: ajuda-secrets
+                  key: DISCOURSE_NOTIFICATION_EMAIL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1536Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          readinessProbe:
+            httpGet:
+              path: /srv/status
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /srv/status
+              port: http
+            initialDelaySeconds: 180
+            periodSeconds: 20
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: ajuda-discourse-shared
+      # imagePullSecrets:
+      #   - name: ghcr-visorroche
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ajuda-discourse
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+spec:
+  type: ClusterIP
+  selector:
+    app: ajuda-discourse
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
