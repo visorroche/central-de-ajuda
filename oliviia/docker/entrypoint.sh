@@ -11,6 +11,10 @@ export UNICORN_SIDEKIQS="${UNICORN_SIDEKIQS:-1}"
 export UNICORN_PORT="${UNICORN_PORT:-3000}"
 export DISCOURSE_HOSTNAME="${DISCOURSE_HOSTNAME:-ajuda.oliviia.com.br}"
 export DISCOURSE_DEFAULT_LOCALE="${DISCOURSE_DEFAULT_LOCALE:-pt_BR}"
+# chpst -u não troca o HOME: sem isso o libpq tenta ler /root/.postgresql/* e
+# falha com "Permission denied" (Neon exige SSL).
+DISCOURSE_HOME="$(getent passwd discourse | cut -d: -f6)"
+export HOME="${DISCOURSE_HOME:-/home/discourse}"
 
 as_discourse() {
   if command -v chpst >/dev/null 2>&1; then
