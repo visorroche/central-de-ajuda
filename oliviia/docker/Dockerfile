@@ -39,9 +39,16 @@ RUN bundle config --local deployment true \
 # e sem estourar o limite de 2 GiB no boot. O CSS é compilado sob demanda e
 # fica em cache em public/ (ver assets:precompile:css). O entrypoint só
 # recompila se public/assets não existir (ou DISCOURSE_PRECOMPILE=1).
-RUN SKIP_DB_AND_REDIS=1 RAILS_ENV=production \
-    bundle exec rake assets:precompile \
-    && rm -rf tmp/cache node_modules/.cache
+# O script/assemble_ember_build.rb consulta o git (o .git não entra no
+# contexto), então criamos um repo descartável só com os fontes JS e o
+# removemos no fim. Sem download de assets pré-buildados (o HEAD do fork não
+# existe no CDN do Discourse): build completo do Ember.
+RUN git init -q \
+    && git add frontend package.json pnpm-lock.yaml \
+    && git -c user.name=oliviia-build -c user.email=build@oliviia.com.br commit -qm build \
+    && DISCOURSE_DOWNLOAD_PRE_BUILT_ASSETS=0 SKIP_DB_AND_REDIS=1 RAILS_ENV=production \
+       bundle exec rake assets:precompile \
+    && rm -rf .git tmp/cache node_modules/.cache
 
 EXPOSE 80
 USER root
