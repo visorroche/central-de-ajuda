@@ -2,13 +2,11 @@
 # Publica ghcr.io/visorroche/central-de-ajuda a partir de oliviia/docker/Dockerfile.
 name: Oliviia — imagem Discourse
 
+# O deploy da main (build + import no k3s) é feito por deploy.yml. Este workflow
+# só publica no GHCR em tags v* ou manualmente, para não buildar 2x a cada push.
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-    paths-ignore:
-      - "oliviia/README.md"
-      - "oliviia/deploy/**"
   workflow_dispatch:
 
 permissions:

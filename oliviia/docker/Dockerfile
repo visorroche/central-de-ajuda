@@ -35,8 +35,13 @@ RUN bundle config --local deployment true \
     && bundle install --jobs "$(nproc --ignore=1)" \
     && pnpm install --frozen-lockfile
 
-# Assets dependem de DISCOURSE_HOSTNAME e afins; o entrypoint pré-compila no boot
-# se ainda não existirem (ou se DISCOURSE_PRECOMPILE=1).
+# Assets JS pré-compilados no build (sem banco/Redis), para o pod subir rápido
+# e sem estourar o limite de 2 GiB no boot. O CSS é compilado sob demanda e
+# fica em cache em public/ (ver assets:precompile:css). O entrypoint só
+# recompila se public/assets não existir (ou DISCOURSE_PRECOMPILE=1).
+RUN SKIP_DB_AND_REDIS=1 RAILS_ENV=production \
+    bundle exec rake assets:precompile \
+    && rm -rf tmp/cache node_modules/.cache
 
 EXPOSE 80
 USER root

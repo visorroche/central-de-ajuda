@@ -1,0 +1,45 @@
+# Permite que o GitHub Actions (ServiceAccount prod/oliviia-deploy, usado pelo
+# usuário SSH oliviia-deploy na VPS) aplique os manifests da central de ajuda
+# SOMENTE no namespace ajuda. Não dá acesso a Secrets (criados no bootstrap).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: oliviia-deploy
+  namespace: ajuda
+  labels:
+    app.kubernetes.io/part-of: oliviia
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["services", "persistentvolumeclaims", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+  - apiGroups: ["traefik.io"]
+    resources: ["ingressroutes", "middlewares"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: oliviia-deploy
+  namespace: ajuda
+  labels:
+    app.kubernetes.io/part-of: oliviia
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: oliviia-deploy
+subjects:
+  - kind: ServiceAccount
+    name: oliviia-deploy
+    namespace: prod

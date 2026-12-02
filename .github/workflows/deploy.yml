@@ -1,0 +1,116 @@
+# Workflow da Oliviia (arquivo novo; não altera os workflows oficiais do Discourse).
+# Deploy da central de ajuda (https://ajuda.oliviia.com.br) no k3s da VPS,
+# no mesmo padrão dos outros repos da Oliviia (oliviia-hub, oliviia-back...):
+# build da imagem no runner -> docker save | ssh -> oliviia-ctr-import ->
+# kubectl apply dos manifests do repo -> rollout status.
+# O db:migrate roda no initContainer "migrate" (banco Neon dedicado "discourse").
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-central-de-ajuda
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: ghcr.io/visorroche/central-de-ajuda
+    steps:
+      - name: Free disk space (imagem do Discourse é grande)
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          docker system prune -af >/dev/null || true
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build image
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: |
+          set -euo pipefail
+          docker build -f oliviia/docker/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "${IMAGE}:${GITHUB_SHA}" .
+          docker image ls "${IMAGE}"
+          df -h /
+
+      - name: Install SSH key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Load image on VPS
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          set +x
+          SSH=(ssh -o IdentitiesOnly=yes -o IdentityFile="$HOME/.ssh/id_ed25519" -o StrictHostKeyChecking=yes -o ServerAliveInterval=30)
+          docker save "${IMAGE}:${GITHUB_SHA}" | gzip -1 \
+            | "${SSH[@]}" "${VPS_USER}@${VPS_HOST}" \
+                'gunzip | sudo -n /usr/local/bin/oliviia-ctr-import'
+
+      - name: Apply manifests and rollout
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          set +x
+          SSH=(ssh -o IdentitiesOnly=yes -o IdentityFile="$HOME/.ssh/id_ed25519" -o StrictHostKeyChecking=yes -o ServerAliveInterval=30)
+          SCP=(scp -o IdentitiesOnly=yes -o IdentityFile="$HOME/.ssh/id_ed25519" -o StrictHostKeyChecking=yes)
+          RENDER="$(mktemp -d)/ajuda-k8s"
+          cp -r oliviia/deploy/k8s "$RENDER"
+          sed -i "s#${IMAGE}:release-2026.11#${IMAGE}:${GITHUB_SHA}#g" "$RENDER/discourse.yaml"
+          grep -q "${IMAGE}:${GITHUB_SHA}" "$RENDER/discourse.yaml"
+          REMOTE="/tmp/ajuda-k8s-${GITHUB_SHA}"
+          "${SCP[@]}" -r "$RENDER" "${VPS_USER}@${VPS_HOST}:${REMOTE}"
+          "${SSH[@]}" "${VPS_USER}@${VPS_HOST}" "set -euo pipefail
+            K=/home/oliviia-deploy/bin/kubectl
+            trap 'rm -rf ${REMOTE}' EXIT
+            \$K apply -k ${REMOTE}
+            \$K -n ajuda rollout status deployment/ajuda-redis --timeout=300s
+            if ! \$K -n ajuda rollout status deployment/ajuda-discourse --timeout=1800s; then
+              echo '--- pods'; \$K -n ajuda get pods -o wide || true
+              echo '--- migrate logs'; \$K -n ajuda logs -l app=ajuda-discourse -c migrate --tail=80 || true
+              echo '--- discourse logs'; \$K -n ajuda logs -l app=ajuda-discourse -c discourse --tail=80 || true
+              exit 1
+            fi
+            \$K -n ajuda get pods -o wide"
+
+      - name: Smoke test (HTTPS 200 + redirect HTTP->HTTPS)
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://ajuda.oliviia.com.br/srv/status || true)
+            [ "$code" = "200" ] && break
+            echo "aguardando /srv/status (HTTP $code)"; sleep 10
+          done
+          [ "$code" = "200" ]
+          home=$(curl -s -o /dev/null -w '%{http_code}' https://ajuda.oliviia.com.br/)
+          echo "home: $home"; [ "$home" = "200" ]
+          redir=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://ajuda.oliviia.com.br/)
+          echo "http: $redir"; case "$redir" in 30[178]\ https://ajuda.oliviia.com.br/*) ;; *) exit 1;; esac

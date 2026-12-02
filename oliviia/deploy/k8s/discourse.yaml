@@ -1,0 +1,155 @@
+# Discourse (central de ajuda). Aplicado pelo GitHub Actions (deploy.yml).
+# A tag da imagem abaixo é substituída pelo SHA do commit no deploy; a imagem é
+# importada direto no containerd do k3s (oliviia-ctr-import), sem pull do GHCR.
+# Secrets (não versionados, criados no bootstrap /opt/oliviia-k8s/ajuda):
+#   ajuda-secrets: DISCOURSE_DB_*, PGSSLMODE, DISCOURSE_REDIS_PASSWORD, DISCOURSE_SECRET_KEY_BASE
+#   ajuda-smtp:    DISCOURSE_SMTP_*, DISCOURSE_NOTIFICATION_EMAIL, DISCOURSE_DEVELOPER_EMAILS
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ajuda-discourse-shared
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ajuda-discourse
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+spec:
+  replicas: 1
+  # PVC RWO + RAM apertada na VPS: nunca dois pods ao mesmo tempo.
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: ajuda-discourse
+  template:
+    metadata:
+      labels:
+        app: ajuda-discourse
+    spec:
+      initContainers:
+        # db:migrate a cada deploy (só neste serviço; não toca o banco oliviia).
+        - name: migrate
+          image: ghcr.io/visorroche/central-de-ajuda:release-2026.11
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DISCOURSE_MIGRATE_ONLY
+              value: "1"
+            - name: DISCOURSE_HOSTNAME
+              value: ajuda.oliviia.com.br
+            - name: DISCOURSE_DEFAULT_LOCALE
+              value: pt_BR
+            - name: DISCOURSE_REDIS_HOST
+              value: ajuda-redis.ajuda.svc.cluster.local
+            - name: DISCOURSE_REDIS_PORT
+              value: "6379"
+          envFrom:
+            - secretRef:
+                name: ajuda-secrets
+            - secretRef:
+                name: ajuda-smtp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1536Mi
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+      containers:
+        - name: discourse
+          image: ghcr.io/visorroche/central-de-ajuda:release-2026.11
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: DISCOURSE_HOSTNAME
+              value: ajuda.oliviia.com.br
+            - name: DISCOURSE_DEFAULT_LOCALE
+              value: pt_BR
+            - name: UNICORN_WORKERS
+              value: "1"
+            - name: UNICORN_SIDEKIQS
+              value: "1"
+            - name: DISCOURSE_MIGRATE
+              value: "0"
+            - name: DISCOURSE_PRECOMPILE
+              value: auto
+            - name: DISCOURSE_REDIS_HOST
+              value: ajuda-redis.ajuda.svc.cluster.local
+            - name: DISCOURSE_REDIS_PORT
+              value: "6379"
+            - name: DISCOURSE_DB_POOL
+              value: "8"
+          envFrom:
+            - secretRef:
+                name: ajuda-secrets
+            - secretRef:
+                name: ajuda-smtp
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1536Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          startupProbe:
+            httpGet:
+              path: /srv/status
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /srv/status
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /srv/status
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: ajuda-discourse-shared
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ajuda-discourse
+  namespace: ajuda
+  labels:
+    app: ajuda-discourse
+    app.kubernetes.io/part-of: oliviia
+spec:
+  type: ClusterIP
+  selector:
+    app: ajuda-discourse
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

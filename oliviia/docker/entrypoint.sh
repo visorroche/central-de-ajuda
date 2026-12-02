@@ -62,6 +62,14 @@ touch /etc/nginx/conf.d/outlets/discourse/30-ratelimited.conf
 sed -i 's#listen 80;##g' /etc/nginx/conf.d/discourse.conf || true
 printf 'listen 80;\nlisten [::]:80;\n' > /etc/nginx/conf.d/outlets/server/10-http.conf
 
+if [ "${DISCOURSE_MIGRATE_ONLY:-0}" = "1" ]; then
+  # Usado pelo initContainer "migrate" do Deployment (k8s): migra e sai.
+  echo ">> db:migrate (migrate-only)"
+  as_discourse bundle exec rake db:migrate
+  echo ">> db:migrate concluído"
+  exit 0
+fi
+
 if [ "${DISCOURSE_MIGRATE:-1}" = "1" ]; then
   echo ">> db:migrate"
   as_discourse bundle exec rake db:migrate

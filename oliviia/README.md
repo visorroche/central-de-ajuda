@@ -62,21 +62,13 @@ O primeiro boot pode pré-compilar assets e rodar `db:migrate` (ver variáveis n
 
 ## Deploy (k3s)
 
-Rascunhos em `oliviia/deploy/k8s/`. **Ainda não aplicados** na VPS.
+Em produção desde 2 de dez de 2026. **Todo deploy é via GitHub Actions** (`.github/workflows/deploy.yml`, push na `main` ou `workflow_dispatch`): build da imagem no runner → `docker save | ssh` → `oliviia-ctr-import` na VPS → `kubectl apply -k oliviia/deploy/k8s` (tag = SHA do commit) → `rollout status` → smoke test HTTPS.
 
-Checklist para o agente Infra (`726017a6-1dad-4c54-a014-40ad172d74a4`):
-
-1. **Não instalar até** existirem: banco Neon PostgreSQL **18+** dedicado, credenciais SMTP e e-mail do admin (Victor).
-2. Criar namespace `ajuda`.
-3. Criar Secret `ajuda-secrets` (SMTP, `DISCOURSE_DB_*`, senha do Redis, hostname). Nada disso no GitHub.
-4. Subir Redis 7 dedicado (`oliviia/deploy/k8s/redis.yaml`). **Não** reutilizar `redis.prod.svc`.
-5. Publicar/puxar a imagem `ghcr.io/visorroche/central-de-ajuda` (o registry é privado por padrão no GHCR — criar image pull secret se necessário).
-6. Deployment do Discourse: request 250m CPU / 1,5 GiB, limit 1000m / 2 GiB, `UNICORN_WORKERS=1`, PVC 10 GiB para `/shared`. Ver `discourse.yaml.example`.
-7. Ingress Traefik `ajuda.oliviia.com.br`, **priority 100**, TLS `oliviia-wildcard-tls`. Sem essa prioridade o tráfego cai no catch-all do `oliviia-front`. O secret TLS hoje vive no namespace `prod` — copiar/refletir para `ajuda` ou colocar o Ingress em `prod`.
-8. IngressRoute de redirect HTTP→HTTPS (padrão dos outros hosts).
-9. DNS: o A `*` já aponta `ajuda.oliviia.com.br` para `179.236.93.207` (Cloudflare DNS-only). Record A explícito é opcional.
-10. Reservar o slug `ajuda` no back da Oliviia (nenhum tenant pode usar esse subdomínio).
-11. Locale padrão `pt_BR`. Depois do ar: backups nativos + bucket MinIO opcional, SSO via DiscourseConnect.
-12. Acompanhar RAM (LiteLLM + Discourse na mesma VPS de 8 GiB).
-
-Não criar o banco e não aplicar manifests nesta etapa de preparação do repo.
+- Namespace `ajuda`; Redis 7 dedicado; banco Neon dedicado `discourse` (role `discourse`, projeto `solitary-sky-13048170`, branch `production`, endpoint sem pooler, `PGSSLMODE=require`).
+- `db:migrate` roda no initContainer `migrate` a cada deploy. Assets JS são pré-compilados no build da imagem.
+- Secrets no cluster (nunca no repo): `ajuda-secrets` (banco, Redis, secret_key_base) e `ajuda-smtp` (SMTP, e-mail do admin).
+- Secrets do repo usados pelo workflow: `VPS_SSH_KEY` (chave dedicada deste repo no usuário `oliviia-deploy`), `VPS_KNOWN_HOSTS`, `VPS_USER`, `VPS_HOST`.
+- Bootstrap único (já aplicado, root na VPS): `oliviia/deploy/bootstrap/` = `/opt/oliviia-k8s/ajuda/` (`apply.sh`, `rbac.yaml`, `create-ajuda-secrets.sh`).
+- `oliviia-image.yml` só publica no GHCR em tags `v*` ou manualmente.
+- Os workflows herdados do upstream (tests, linting etc.) estão **desativados** neste fork (via API), para não lotar a fila de Actions da conta.
+- Slug `ajuda` deve estar em `APP_RESERVED_SUBDOMAINS` do oliviia-back.

@@ -37,7 +37,7 @@ spec:
       containers:
         - name: redis
           image: redis:7-alpine
-          args: ["--requirepass", "$(REDIS_PASSWORD)", "--appendonly", "yes"]
+          args: ["--requirepass", "$(REDIS_PASSWORD)", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
           env:
             - name: REDIS_PASSWORD
               valueFrom:
