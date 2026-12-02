@@ -29,6 +29,9 @@ metadata:
     app.kubernetes.io/part-of: oliviia
 spec:
   replicas: 1
+  # 1º deploy: db:migrate + seed de temas no Neon levou ~16 min e o boot do
+  # Pitchfork ~4 min; o padrão (600s) estoura antes do pod ficar pronto.
+  progressDeadlineSeconds: 2400
   # PVC RWO + RAM apertada na VPS: nunca dois pods ao mesmo tempo.
   strategy:
     type: Recreate
