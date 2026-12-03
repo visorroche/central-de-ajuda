@@ -109,6 +109,10 @@ spec:
               value: "60"
             - name: DISCOURSE_REJECT_MESSAGE_BUS_QUEUE_SECONDS
               value: "60"
+            # Shadow SiteSetting.force_https (EnvProvider + site_setting_extension).
+            # O Ingress termina TLS no Traefik e encaminha HTTP com X-Forwarded-Proto.
+            - name: DISCOURSE_FORCE_HTTPS
+              value: "true"
           envFrom:
             - secretRef:
                 name: ajuda-secrets
