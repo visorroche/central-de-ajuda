@@ -101,6 +101,14 @@ spec:
               value: "6379"
             - name: DISCOURSE_DB_POOL
               value: "8"
+            # O Neon (sa-east-1) tem ~120-215 ms de latência por query a partir da VPS e
+            # temos 1 worker: páginas frias levam 10-20 s e a fila passa de 1 s, fazendo o
+            # Discourse responder 503 "high load" a requests anônimos (cadastro do admin,
+            # CSS/JS do wizard). Aumentamos os limites de rejeição para não dar 503.
+            - name: DISCOURSE_REJECT_ANONYMOUS_MIN_QUEUE_SECONDS
+              value: "60"
+            - name: DISCOURSE_REJECT_MESSAGE_BUS_QUEUE_SECONDS
+              value: "60"
           envFrom:
             - secretRef:
                 name: ajuda-secrets
