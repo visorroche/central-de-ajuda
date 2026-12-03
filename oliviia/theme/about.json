@@ -1,0 +1,27 @@
+{
+  "name": "Oliviia",
+  "about_url": "https://ajuda.oliviia.com.br",
+  "license_url": "https://github.com/visorroche/central-de-ajuda",
+  "authors": "Oliviia",
+  "theme_version": "1.0.0",
+  "minimum_discourse_version": "3.5.0",
+  "color_schemes": {
+    "Oliviia Claro": {
+      "primary": "0F172A",
+      "secondary": "F8FAFC",
+      "tertiary": "4F46E5",
+      "quaternary": "7C3AED",
+      "header_background": "FFFFFF",
+      "header_primary": "0F172A",
+      "selected": "EEF2FF",
+      "hover": "F1F5F9",
+      "highlight": "C7D2FE",
+      "danger": "DC2626",
+      "success": "16A34A",
+      "love": "14B8A6"
+    }
+  },
+  "theme_site_settings": {
+    "enable_welcome_banner": true
+  }
+}
