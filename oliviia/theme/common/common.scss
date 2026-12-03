@@ -363,24 +363,6 @@ p a,
   }
 }
 
-.oliviia-home-card:nth-child(2) .oliviia-home-card__icon {
-  background: var(--color-secondary-pastel);
-  color: var(--color-secondary-main);
-
-  .d-icon {
-    color: var(--color-secondary-main);
-  }
-}
-
-.oliviia-home-card:nth-child(3) .oliviia-home-card__icon {
-  background: var(--color-accent-pastel);
-  color: var(--color-accent-dark);
-
-  .d-icon {
-    color: var(--color-accent-dark);
-  }
-}
-
 .oliviia-home-card__body {
   display: flex;
   flex-direction: column;
