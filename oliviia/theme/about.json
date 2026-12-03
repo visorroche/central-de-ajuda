@@ -3,7 +3,7 @@
   "about_url": "https://ajuda.oliviia.com.br",
   "license_url": "https://github.com/visorroche/central-de-ajuda",
   "authors": "Oliviia",
-  "theme_version": "1.0.0",
+  "theme_version": "1.1.0",
   "minimum_discourse_version": "3.5.0",
   "color_schemes": {
     "Oliviia Claro": {
@@ -23,5 +23,12 @@
   },
   "theme_site_settings": {
     "enable_welcome_banner": true
+  },
+  "modifiers": {
+    "svg_icons": [
+      "code",
+      "screwdriver-wrench",
+      "comments"
+    ]
   }
 }

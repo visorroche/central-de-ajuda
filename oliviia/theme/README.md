@@ -11,6 +11,7 @@ Tema da Central de Ajuda ([ajuda.oliviia.com.br](https://ajuda.oliviia.com.br)).
 - Favicon sempre em fundo branco
 - Tipografia: Sora 600/700 nos títulos e Inter 400/500/600 no corpo e na UI
 - Aurora sutil só no banner de boas-vindas da home
+- Três cards de atalho abaixo da busca (Swagger da API, catálogo MCP e novo tópico)
 
 ## Aplicar
 
