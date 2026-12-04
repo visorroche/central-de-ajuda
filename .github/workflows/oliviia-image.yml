@@ -29,7 +29,7 @@ jobs:
 
       - name: Metadados da imagem
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/visorroche/central-de-ajuda
           tags: |
